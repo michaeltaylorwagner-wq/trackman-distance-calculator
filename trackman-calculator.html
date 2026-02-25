@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TrackMan Distance Calculator</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #eef2ee;
+      color: #1a1a1a;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #1a4731;
+      color: white;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    header svg { flex-shrink: 0; }
+    header h1 { font-size: 1.1rem; font-weight: 600; letter-spacing: 0.3px; }
+
+    .container {
+      max-width: 500px;
+      margin: 0 auto;
+      padding: 14px 14px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card {
+      background: white;
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+    }
+
+    .card-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #3d7a58;
+      margin-bottom: 14px;
+    }
+
+    .field { margin-bottom: 13px; }
+    .field:last-child { margin-bottom: 0; }
+
+    label {
+      display: block;
+      font-size: 0.83rem;
+      font-weight: 500;
+      color: #444;
+      margin-bottom: 5px;
+    }
+
+    input[type="number"] {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1.5px solid #cdd8d0;
+      border-radius: 9px;
+      font-size: 1rem;
+      color: #1a1a1a;
+      background: #fafcfb;
+      transition: border-color 0.18s, background 0.18s;
+      -moz-appearance: textfield;
+    }
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+    input[type="number"]:focus {
+      outline: none;
+      border-color: #2d7a4f;
+      background: white;
+    }
+
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    /* Wind section */
+    .wind-row { display: flex; gap: 14px; align-items: flex-start; }
+
+    .compass-wrap { flex-shrink: 0; }
+    .compass-wrap svg { display: block; }
+
+    .wind-fields { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+
+    .hint {
+      font-size: 0.72rem;
+      color: #999;
+      margin-top: 4px;
+    }
+
+    /* Elevation direction toggle */
+    .dir-row { display: flex; gap: 8px; margin-top: 7px; }
+    .dir-btn {
+      flex: 1;
+      padding: 8px 10px;
+      border: 1.5px solid #cdd8d0;
+      border-radius: 9px;
+      background: white;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: #555;
+      text-align: center;
+      transition: all 0.18s;
+    }
+    .dir-btn.active {
+      border-color: #2d7a4f;
+      background: #2d7a4f;
+      color: white;
+    }
+
+    /* Range toggle */
+    .field-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+    .field-header label { margin-bottom: 0; }
+
+    .toggle-wrap { display: flex; align-items: center; gap: 6px; }
+    .toggle-txt { font-size: 0.75rem; color: #888; }
+
+    .toggle {
+      position: relative;
+      display: inline-block;
+      width: 34px;
+      height: 19px;
+    }
+    .toggle input { opacity: 0; width: 0; height: 0; }
+    .toggle-slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background: #cdd8d0;
+      border-radius: 19px;
+      transition: background 0.2s;
+    }
+    .toggle-slider::before {
+      content: "";
+      position: absolute;
+      height: 13px;
+      width: 13px;
+      left: 3px;
+      bottom: 3px;
+      background: white;
+      border-radius: 50%;
+      transition: transform 0.2s;
+    }
+    .toggle input:checked + .toggle-slider { background: #2d7a4f; }
+    .toggle input:checked + .toggle-slider::before { transform: translateX(15px); }
+
+    .range-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .range-pair label { font-size: 0.74rem; color: #999; margin-bottom: 3px; }
+
+    .hidden { display: none !important; }
+
+    /* Calculate button */
+    .calc-btn {
+      width: 100%;
+      padding: 15px;
+      background: #2d7a4f;
+      color: white;
+      border: none;
+      border-radius: 12px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      cursor: pointer;
+      letter-spacing: 0.3px;
+      transition: background 0.2s, transform 0.1s;
+    }
+    .calc-btn:hover { background: #1f5e3a; }
+    .calc-btn:active { transform: scale(0.98); }
+
+    /* Results */
+    #results { display: none; flex-direction: column; gap: 10px; }
+    #results.visible { display: flex; }
+
+    .result-hero {
+      background: #1a4731;
+      border-radius: 14px;
+      padding: 22px 20px 18px;
+      color: white;
+      text-align: center;
+    }
+    .result-hero .lbl {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      opacity: 0.65;
+      margin-bottom: 6px;
+    }
+    .result-hero .val {
+      font-size: 3.4rem;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -1px;
+    }
+    .result-hero .unit {
+      font-size: 1rem;
+      opacity: 0.7;
+      margin-top: 4px;
+    }
+    .result-hero .sub-note {
+      font-size: 0.78rem;
+      opacity: 0.6;
+      margin-top: 10px;
+      font-style: italic;
+    }
+
+    /* Range cards */
+    .range-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .range-card {
+      background: white;
+      border-radius: 11px;
+      padding: 12px 8px;
+      text-align: center;
+      border: 1.5px solid #e0e8e2;
+    }
+    .range-card.mid {
+      border-color: #2d7a4f;
+      background: #f0faf4;
+    }
+    .range-card .rv {
+      font-size: 1.65rem;
+      font-weight: 800;
+      color: #1a4731;
+      line-height: 1;
+    }
+    .range-card .rl {
+      font-size: 0.68rem;
+      color: #888;
+      margin-top: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    /* Spin carry */
+    .spin-carry-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+
+    /* Breakdown */
+    .breakdown { background: white; border-radius: 14px; overflow: hidden; }
+    .breakdown-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #3d7a58;
+      padding: 13px 16px 9px;
+    }
+    .bd-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 9px 16px;
+      border-top: 1px solid #f0f4f0;
+      font-size: 0.875rem;
+      gap: 8px;
+    }
+    .bd-name { color: #555; flex: 1; }
+    .bd-right { display: flex; align-items: center; gap: 8px; text-align: right; }
+    .bd-adj { font-weight: 700; font-size: 0.88rem; white-space: nowrap; }
+    .bd-run { font-size: 0.75rem; color: #aaa; white-space: nowrap; }
+
+    .pos { color: #c75000; }
+    .neg { color: #2d7a4f; }
+    .neu { color: #aaa; }
+
+    .bd-divider { border-top: 2px solid #e0e8e2 !important; }
+    .bd-final .bd-name { color: #1a4731; font-weight: 600; }
+
+    .spin-note {
+      margin: 0 16px 14px;
+      background: #fff8e6;
+      border-left: 3px solid #f0a500;
+      border-radius: 0 8px 8px 0;
+      padding: 9px 12px;
+      font-size: 0.8rem;
+      color: #5c3d00;
+      line-height: 1.5;
+    }
+
+    .formula-note {
+      padding: 9px 16px 12px;
+      font-size: 0.7rem;
+      color: #bbb;
+      font-style: italic;
+      border-top: 1px solid #f0f4f0;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="12" x2="15" y2="15"/>
+  </svg>
+  <h1>TrackMan Distance Calculator</h1>
+</header>
+
+<div class="container">
+
+  <!-- Course Settings -->
+  <div class="card">
+    <div class="card-title">Course Settings — Set Once Per Round</div>
+    <div class="field">
+      <label for="altitude">Course Altitude (ft above sea level)</label>
+      <input type="number" id="altitude" placeholder="e.g. 500" min="0" max="15000" step="100" value="0">
+      <div class="hint">Ball travels ~2% farther per 1,000 ft altitude</div>
+    </div>
+  </div>
+
+  <!-- Shot Inputs -->
+  <div class="card">
+    <div class="card-title">Shot Inputs</div>
+
+    <!-- Raw distance -->
+    <div class="field">
+      <label for="rawDistance">Raw Distance to Pin (yds)</label>
+      <input type="number" id="rawDistance" placeholder="e.g. 181" min="1" max="700" step="1">
+    </div>
+
+    <!-- Wind -->
+    <div class="field">
+      <label>Wind</label>
+      <div class="wind-row">
+        <div class="compass-wrap">
+          <svg id="compassSvg" width="82" height="82" viewBox="0 0 82 82">
+            <circle cx="41" cy="41" r="39" fill="#f6faf7" stroke="#cdd8d0" stroke-width="1.5"/>
+            <!-- Cardinal labels -->
+            <text x="41" y="12" text-anchor="middle" font-size="8.5" font-weight="700" fill="#2d7a4f">DW</text>
+            <text x="41" y="76" text-anchor="middle" font-size="8.5" font-weight="600" fill="#999">HW</text>
+            <text x="8"  y="44" text-anchor="middle" font-size="8.5" font-weight="600" fill="#999">L</text>
+            <text x="74" y="44" text-anchor="middle" font-size="8.5" font-weight="600" fill="#999">R</text>
+            <!-- Center dot -->
+            <circle cx="41" cy="41" r="3" fill="#cdd8d0"/>
+            <!-- Wind arrow group: 0° = pointing up (downwind toward pin) -->
+            <g id="windArrowG" transform="rotate(0,41,41)">
+              <line x1="41" y1="58" x2="41" y2="26" stroke="#2d7a4f" stroke-width="3" stroke-linecap="round"/>
+              <polygon points="41,16 36,28 46,28" fill="#2d7a4f"/>
+            </g>
+          </svg>
+        </div>
+        <div class="wind-fields">
+          <div>
+            <label for="windSpeed" style="margin-bottom:3px">Speed (mph)</label>
+            <input type="number" id="windSpeed" placeholder="e.g. 4.7" min="0" max="80" step="0.1">
+          </div>
+          <div>
+            <label for="windDir" style="margin-bottom:3px">Direction (°)</label>
+            <input type="number" id="windDir" placeholder="0" min="0" max="359" step="1" value="0">
+            <div class="hint">0° = downwind &nbsp;·&nbsp; 180° = headwind</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Elevation -->
+    <div class="field">
+      <label for="elevation">Elevation Change to Pin (ft)</label>
+      <input type="number" id="elevation" placeholder="e.g. 2.1" min="0" max="300" step="0.1">
+      <div class="dir-row">
+        <button class="dir-btn active" id="btnUp" onclick="setElevDir('up')">▲ Uphill</button>
+        <button class="dir-btn" id="btnDown" onclick="setElevDir('down')">▼ Downhill</button>
+      </div>
+    </div>
+
+    <!-- Power -->
+    <div class="field">
+      <div class="field-header">
+        <label>Power %</label>
+        <div class="toggle-wrap">
+          <span class="toggle-txt">Range</span>
+          <label class="toggle">
+            <input type="checkbox" id="powerToggle" onchange="toggleRange('power')">
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+      </div>
+      <div id="powerSingle">
+        <input type="number" id="powerVal" placeholder="e.g. 85 (leave blank if full power)" min="1" max="100" step="1">
+      </div>
+      <div id="powerRangePair" class="range-pair hidden">
+        <div>
+          <label>Low %</label>
+          <input type="number" id="powerLow" placeholder="e.g. 80" min="1" max="100" step="1">
+        </div>
+        <div>
+          <label>High %</label>
+          <input type="number" id="powerHigh" placeholder="e.g. 85" min="1" max="100" step="1">
+        </div>
+      </div>
+    </div>
+
+    <!-- Spin -->
+    <div class="field">
+      <div class="field-header">
+        <label>Spin %</label>
+        <div class="toggle-wrap">
+          <span class="toggle-txt">Range</span>
+          <label class="toggle">
+            <input type="checkbox" id="spinToggle" onchange="toggleRange('spin')">
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+      </div>
+      <div id="spinSingle">
+        <input type="number" id="spinVal" placeholder="e.g. 90 (leave blank if full spin)" min="1" max="100" step="1">
+      </div>
+      <div id="spinRangePair" class="range-pair hidden">
+        <div>
+          <label>Low %</label>
+          <input type="number" id="spinLow" placeholder="e.g. 85" min="1" max="100" step="1">
+        </div>
+        <div>
+          <label>High %</label>
+          <input type="number" id="spinHigh" placeholder="e.g. 90" min="1" max="100" step="1">
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /card -->
+
+  <button class="calc-btn" onclick="calculate()">Calculate Adjusted Distance</button>
+
+  <!-- Results -->
+  <div id="results">
+    <div id="resultHero"></div>
+    <div id="resultRange" class="hidden range-row"></div>
+    <div id="spinCarrySection" class="hidden"></div>
+    <div class="breakdown" id="breakdown"></div>
+  </div>
+
+</div><!-- /container -->
+
+<script>
+  let elevDir = 'up';
+
+  function setElevDir(dir) {
+    elevDir = dir;
+    document.getElementById('btnUp').classList.toggle('active', dir === 'up');
+    document.getElementById('btnDown').classList.toggle('active', dir === 'down');
+  }
+
+  function toggleRange(type) {
+    const isRange = document.getElementById(type + 'Toggle').checked;
+    document.getElementById(type + 'Single').classList.toggle('hidden', isRange);
+    document.getElementById(type + 'RangePair').classList.toggle('hidden', !isRange);
+  }
+
+  document.getElementById('windDir').addEventListener('input', function () {
+    const deg = parseFloat(this.value) || 0;
+    document.getElementById('windArrowG').setAttribute('transform', `rotate(${deg},41,41)`);
+  });
+
+  function getNum(id, fallback) {
+    const v = parseFloat(document.getElementById(id).value);
+    return isNaN(v) ? fallback : v;
+  }
+
+  function r(v) { return Math.round(v); }
+  function r1(v) { return Math.round(v * 10) / 10; }
+
+  function adjSign(v) {
+    if (Math.abs(v) < 0.05) return `<span class="neu">±0 yds</span>`;
+    const cls = v > 0 ? 'pos' : 'neg';
+    const sign = v > 0 ? '+' : '';
+    return `<span class="${cls}">${sign}${r1(v)} yds</span>`;
+  }
+
+  function calculate() {
+    const raw = getNum('rawDistance', 0);
+    if (!raw || raw <= 0) { alert('Please enter a raw distance to the pin.'); return; }
+
+    const windSpeed = getNum('windSpeed', 0);
+    const windDeg   = getNum('windDir', 0);
+    const elevation = getNum('elevation', 0);
+    const altitude  = getNum('altitude', 0);
+
+    const powerIsRange = document.getElementById('powerToggle').checked;
+    const spinIsRange  = document.getElementById('spinToggle').checked;
+
+    let pLow, pHigh;
+    if (powerIsRange) {
+      pLow  = getNum('powerLow',  100);
+      pHigh = getNum('powerHigh', 100);
+    } else {
+      const pv = getNum('powerVal', 100);
+      pLow = pHigh = pv;
+    }
+    if (pLow > pHigh) [pLow, pHigh] = [pHigh, pLow];
+
+    let sLow, sHigh;
+    const spinEntered = spinIsRange
+      ? (document.getElementById('spinLow').value || document.getElementById('spinHigh').value)
+      : document.getElementById('spinVal').value;
+
+    if (spinIsRange) {
+      sLow  = getNum('spinLow',  100);
+      sHigh = getNum('spinHigh', 100);
+    } else {
+      const sv = getNum('spinVal', 100);
+      sLow = sHigh = sv;
+    }
+    if (sLow > sHigh) [sLow, sHigh] = [sHigh, sLow];
+
+    // ── 1. Wind ────────────────────────────────────────────────
+    // 0° = downwind (tailwind), 180° = headwind
+    // effectiveTailwind > 0 → tailwind; < 0 → headwind
+    const windRad = windDeg * Math.PI / 180;
+    const effTail = windSpeed * Math.cos(windRad);
+    const windPct = effTail >= 0
+      ? -effTail * 0.005   // tailwind: −0.5% per mph
+      : -effTail * 0.010;  // headwind: +1.0% per mph
+    const windAdj = raw * windPct;
+    const afterWind = raw + windAdj;
+
+    // ── 2. Elevation ───────────────────────────────────────────
+    // 1 yard per 3 feet
+    const elevSign = elevDir === 'up' ? 1 : -1;
+    const elevAdj = (elevation / 3) * elevSign;
+    const afterElev = afterWind + elevAdj;
+
+    // ── 3. Altitude ────────────────────────────────────────────
+    // Ball goes 2% farther per 1,000 ft → you play it shorter
+    const altFactor = 1 + (altitude / 1000) * 0.02;
+    const afterAlt = afterElev / altFactor;
+    const altAdj = afterAlt - afterElev;
+
+    const envAdjusted = afterAlt; // effective distance to cover
+
+    // ── 4. Power ───────────────────────────────────────────────
+    // At X% power → need club that goes envAdjusted / (X/100) normally
+    const pMid = (pLow + pHigh) / 2;
+    const adjLow  = envAdjusted / (pHigh / 100); // higher power = shorter club
+    const adjHigh = envAdjusted / (pLow  / 100); // lower power  = longer club
+    const adjMid  = envAdjusted / (pMid  / 100);
+
+    const hasRange = powerIsRange;
+    const isFullPower = !document.getElementById('powerVal').value && !powerIsRange;
+
+    // ── 5. Spin carry ──────────────────────────────────────────
+    const sMid = (sLow + sHigh) / 2;
+    const carryLow  = adjHigh * (sLow  / 100);
+    const carryHigh = adjLow  * (sHigh / 100);
+    const carryMid  = adjMid  * (sMid  / 100);
+
+    // ── BUILD RESULTS ──────────────────────────────────────────
+    renderResults({
+      raw, windSpeed, windDeg, effTail, windAdj, afterWind,
+      elevation, elevDir, elevAdj, afterElev,
+      altitude, altAdj, altFactor, afterAlt,
+      envAdjusted,
+      pLow, pHigh, pMid, powerIsRange, isFullPower,
+      adjLow, adjHigh, adjMid,
+      sLow, sHigh, sMid, spinIsRange, spinEntered,
+      carryLow, carryHigh, carryMid, hasRange
+    });
+
+    const results = document.getElementById('results');
+    results.classList.add('visible');
+    setTimeout(() => results.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+  }
+
+  function windDesc(deg, effTail, speed) {
+    if (speed === 0) return 'calm';
+    const comp = Math.abs(effTail / speed);
+    const dir = effTail >= 0 ? 'downwind' : 'headwind';
+    if (comp >= 0.97) return `pure ${dir}`;
+    if (comp >= 0.6)  return `mostly ${dir}`;
+    if (comp >= 0.2)  return `partial ${dir}`;
+    return 'crosswind';
+  }
+
+  function renderResults(d) {
+    // Hero
+    const heroEl = document.getElementById('resultHero');
+    const heroVal = d.hasRange ? r(d.adjMid) : r(d.adjMid);
+    const subNote = d.isFullPower
+      ? 'At full power — environmental adjustments only'
+      : `At ${d.powerIsRange ? d.pLow + '–' + d.pHigh : Math.round(d.pMid)}% power — select a club that normally covers this distance`;
+
+    heroEl.innerHTML = `
+      <div class="result-hero">
+        <div class="lbl">${d.hasRange ? 'Midpoint — ' : ''}Adjusted Distance</div>
+        <div class="val">${heroVal}</div>
+        <div class="unit">yards</div>
+        <div class="sub-note">${subNote}</div>
+      </div>`;
+
+    // Range row
+    const rangeEl = document.getElementById('resultRange');
+    if (d.hasRange) {
+      rangeEl.classList.remove('hidden');
+      rangeEl.innerHTML = `
+        <div class="range-card">
+          <div class="rv">${r(d.adjLow)}</div>
+          <div class="rl">Best case<br>(${d.pHigh}% power)</div>
+        </div>
+        <div class="range-card mid">
+          <div class="rv">${r(d.adjMid)}</div>
+          <div class="rl">Midpoint<br>(${Math.round(d.pMid)}% power)</div>
+        </div>
+        <div class="range-card">
+          <div class="rv">${r(d.adjHigh)}</div>
+          <div class="rl">Worst case<br>(${d.pLow}% power)</div>
+        </div>`;
+    } else {
+      rangeEl.classList.add('hidden');
+    }
+
+    // Spin carry section
+    const spinEl = document.getElementById('spinCarrySection');
+    if (d.spinEntered && d.sMid < 99) {
+      spinEl.classList.remove('hidden');
+      if (d.spinIsRange) {
+        spinEl.innerHTML = `
+          <div class="card" style="padding:14px 16px">
+            <div class="card-title">Spin Carry Estimate (${d.sLow}–${d.sHigh}%)</div>
+            <div class="spin-carry-row">
+              <div class="range-card">
+                <div class="rv">${r(d.carryLow)}</div>
+                <div class="rl">Low carry<br>(${d.sLow}% spin)</div>
+              </div>
+              <div class="range-card mid">
+                <div class="rv">${r(d.carryMid)}</div>
+                <div class="rl">Mid carry<br>(${Math.round(d.sMid)}% spin)</div>
+              </div>
+              <div class="range-card">
+                <div class="rv">${r(d.carryHigh)}</div>
+                <div class="rl">High carry<br>(${d.sHigh}% spin)</div>
+              </div>
+            </div>
+            <p style="font-size:0.76rem;color:#888;margin-top:10px;line-height:1.5">
+              Reduced spin lowers carry and launch angle. On longer shots, rollout
+              may bring the total close to the adjusted distance above.
+            </p>
+          </div>`;
+      } else {
+        spinEl.innerHTML = `
+          <div class="card" style="padding:14px 16px">
+            <div class="card-title">Spin Carry Estimate (${Math.round(d.sMid)}%)</div>
+            <div style="display:flex;align-items:center;gap:16px">
+              <div class="range-card mid" style="flex:1">
+                <div class="rv">${r(d.carryMid)}</div>
+                <div class="rl">Estimated carry</div>
+              </div>
+              <p style="flex:2;font-size:0.76rem;color:#888;line-height:1.5">
+                Reduced spin lowers carry and launch angle. On longer shots,
+                rollout may bring total to ~${r(d.adjMid)} yds (the adjusted distance).
+              </p>
+            </div>
+          </div>`;
+      }
+    } else {
+      spinEl.classList.add('hidden');
+    }
+
+    // Breakdown
+    const wDesc = windDesc(d.windDeg, d.effTail, d.windSpeed);
+    const windLabel = d.windSpeed === 0 ? 'No wind' : `${d.windSpeed} mph — ${d.windDeg}° (${wDesc})`;
+    const elevLabel = d.elevation === 0
+      ? 'Flat (no elevation)'
+      : `${d.elevation} ft ${d.elevDir === 'up' ? '▲ uphill' : '▼ downhill'}`;
+    const altLabel  = d.altitude === 0 ? 'Sea level' : `${d.altitude.toLocaleString()} ft altitude`;
+    const powerLabel = d.isFullPower
+      ? 'Full power (100%)'
+      : d.powerIsRange
+        ? `Power range ${d.pLow}–${d.pHigh}%`
+        : `Power ${Math.round(d.pMid)}%`;
+
+    const powerAdjDisplay = d.isFullPower
+      ? `<span class="neu">no change</span>`
+      : d.powerIsRange
+        ? `<span class="pos">÷ ${d.pLow}–${d.pHigh}%</span>`
+        : `<span class="pos">÷ ${Math.round(d.pMid)}%</span>`;
+
+    document.getElementById('breakdown').innerHTML = `
+      <div class="breakdown-title">Step-by-Step Breakdown</div>
+
+      <div class="bd-row">
+        <span class="bd-name">Raw distance</span>
+        <div class="bd-right">
+          <span class="bd-adj"><strong>${d.raw} yds</strong></span>
+        </div>
+      </div>
+
+      <div class="bd-row">
+        <span class="bd-name">Wind — ${windLabel}</span>
+        <div class="bd-right">
+          <span class="bd-adj">${adjSign(d.windAdj)}</span>
+          <span class="bd-run">→ ${r1(d.afterWind)} yds</span>
+        </div>
+      </div>
+
+      <div class="bd-row">
+        <span class="bd-name">Elevation — ${elevLabel}</span>
+        <div class="bd-right">
+          <span class="bd-adj">${adjSign(d.elevAdj)}</span>
+          <span class="bd-run">→ ${r1(d.afterElev)} yds</span>
+        </div>
+      </div>
+
+      <div class="bd-row">
+        <span class="bd-name">Altitude — ${altLabel}</span>
+        <div class="bd-right">
+          <span class="bd-adj">${adjSign(d.altAdj)}</span>
+          <span class="bd-run">→ ${r1(d.envAdjusted)} yds</span>
+        </div>
+      </div>
+
+      <div class="bd-row bd-divider bd-final">
+        <span class="bd-name">${powerLabel}</span>
+        <div class="bd-right">
+          <span class="bd-adj">${powerAdjDisplay}</span>
+          <span class="bd-run">→ <strong>${d.powerIsRange ? r(d.adjLow) + '–' + r(d.adjHigh) : r(d.adjMid)} yds</strong></span>
+        </div>
+      </div>
+
+      <div class="formula-note">
+        Formulas used: Wind — 1%/mph headwind · 0.5%/mph tailwind (cosine-adjusted for angle) &nbsp;|&nbsp;
+        Elevation — 1 yd per 3 ft &nbsp;|&nbsp; Altitude — 2% per 1,000 ft
+      </div>
+    `;
+  }
+</script>
+
+</body>
+</html>
